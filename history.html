@@ -22,50 +22,46 @@
     <button class="back-btn" id="backBtn">← Back to Orders</button>
 
     <div class="history-filters">
-      <div class="filter-group">
-        <label>From</label>
-        <input type="datetime-local" id="dateFrom" />
-      </div>
-      <div class="filter-group">
-        <label>To</label>
-        <input type="datetime-local" id="dateTo" />
-      </div>
-      <div class="filter-group">
-        <label>Courier</label>
-        <select id="courierFilter">
-          <option value="">All couriers</option>
-          <option value="c1">Mehmet</option>
-          <option value="c2">Ayşe</option>
-          <option value="c3">Emre</option>
-          <option value="c4">Zeynep</option>
-          <option value="c5">Burak</option>
-        </select>
-      </div>
-      <div class="filter-group">
-        <label>Payment</label>
-        <select id="paymentFilter">
-          <option value="">All payments</option>
-          <option value="cash">Cash</option>
-          <option value="card">Credit Card at Door</option>
-          <option value="online">Online Payment</option>
-        </select>
-      </div>
-      <div class="filter-group" style="flex:0;">
+      <div class="filter-group"><label for="dateFrom">From</label><input type="datetime-local" id="dateFrom" /></div>
+      <div class="filter-group"><label for="dateTo">To</label><input type="datetime-local" id="dateTo" /></div>
+      <div class="filter-group"><label for="courierFilter">Courier</label><select id="courierFilter"></select></div>
+      <div class="filter-group"><label for="paymentFilter">Payment</label><select id="paymentFilter"></select></div>
+      <div class="filter-group filter-action">
         <label>&nbsp;</label>
-        <button class="btn btn-primary" id="searchBtn" style="height:38px; padding:0 20px;">Search</button>
+        <button class="btn btn-primary" id="searchBtn">Search</button>
       </div>
     </div>
 
     <div class="toolbar">
       <div class="toolbar-title">Completed Orders</div>
-      <span style="font-size:14px; color:#6B7280;" id="historyCount"></span>
+      <span class="history-count" id="historyCount"></span>
     </div>
 
     <div id="historyList"></div>
   </div>
 
-  <script src="js/data.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/history.js"></script>
+  <!-- Shared kernel -->
+  <script src="src/shared/errors.js"></script>
+  <script src="src/shared/EventBus.js"></script>
+  <script src="src/shared/storage.js"></script>
+  <script src="src/shared/resilience.js"></script>
+  <!-- Identity context -->
+  <script src="src/identity/CourierRepository.js"></script>
+  <script src="src/identity/AuthService.js"></script>
+  <!-- Delivery context (domain -> infrastructure -> application) -->
+  <script src="src/delivery/domain/OrderStates.js"></script>
+  <script src="src/delivery/domain/PaymentMethods.js"></script>
+  <script src="src/delivery/domain/Order.js"></script>
+  <script src="src/delivery/domain/OrderFactory.js"></script>
+  <script src="src/delivery/OrderRepository.js"></script>
+  <script src="src/delivery/DeliveryService.js"></script>
+  <!-- Restaurant integration context -->
+  <script src="src/restaurant/SimulatedRestaurantApi.js"></script>
+  <script src="src/restaurant/RestaurantTranslator.js"></script>
+  <script src="src/restaurant/OrderSyncService.js"></script>
+  <!-- Composition root + presentation -->
+  <script src="src/bootstrap.js"></script>
+  <script src="ui/common.js"></script>
+  <script src="ui/historyPage.js"></script>
 </body>
 </html>

@@ -21,64 +21,35 @@
   <div class="page">
     <button class="back-btn" id="backBtn">← Back to Orders</button>
 
-    <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
-      <h2 id="orderNumber" style="font-size:20px; font-weight:700;"></h2>
+    <div class="detail-header">
+      <h2 id="orderNumber"></h2>
       <span id="statusBadge" class="status-badge"></span>
     </div>
 
     <div class="detail-grid">
-      <!-- LEFT COLUMN -->
       <div>
-        <!-- Customer Info -->
         <div class="card">
           <div class="card-title">Customer Information</div>
-          <div class="detail-row">
-            <span class="detail-label">Name</span>
-            <span class="detail-value" id="custName"></span>
-          </div>
-          <div class="detail-row">
-            <span class="detail-label">Phone</span>
-            <span class="detail-value" id="custPhone"></span>
-          </div>
-          <div class="detail-row">
-            <span class="detail-label">Address</span>
-            <span class="detail-value" id="custAddress"></span>
-          </div>
-          <div class="detail-row">
-            <span class="detail-label">Payment</span>
-            <span id="custPayment"></span>
-          </div>
-          <div class="detail-row">
-            <span class="detail-label">Date</span>
-            <span class="detail-value" id="orderTime"></span>
-          </div>
-          <div id="assignedCourier" class="assigned-tag">
-            👤 Assigned to: <span></span>
-          </div>
+          <div class="detail-row"><span class="detail-label">Name</span><span class="detail-value" id="custName"></span></div>
+          <div class="detail-row"><span class="detail-label">Phone</span><span class="detail-value" id="custPhone"></span></div>
+          <div class="detail-row"><span class="detail-label">Address</span><span class="detail-value" id="custAddress"></span></div>
+          <div class="detail-row"><span class="detail-label">Payment</span><span id="custPayment"></span></div>
+          <div class="detail-row"><span class="detail-label">Date</span><span class="detail-value" id="orderTime"></span></div>
+          <div id="assignedCourier" class="assigned-tag">👤 Assigned to: <span></span></div>
         </div>
 
-        <!-- Order Items -->
         <div class="card">
           <div class="card-title">Order Items</div>
           <table class="items-table">
             <thead>
-              <tr>
-                <th>Item</th>
-                <th class="text-right">Qty</th>
-                <th class="text-right">Price</th>
-                <th class="text-right">Subtotal</th>
-              </tr>
+              <tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Price</th><th class="text-right">Subtotal</th></tr>
             </thead>
             <tbody id="itemsBody"></tbody>
           </table>
-          <div class="items-total">
-            <span>Total</span>
-            <span id="orderTotal"></span>
-          </div>
+          <div class="items-total"><span>Total</span><span id="orderTotal"></span></div>
         </div>
       </div>
 
-      <!-- RIGHT COLUMN -->
       <div>
         <div class="action-panel">
           <div class="card-title">Order Status</div>
@@ -89,17 +60,28 @@
     </div>
   </div>
 
-  <script src="js/data.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/order-detail.js"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', function() {
-      const session = getSession();
-      if (session) {
-        document.getElementById('courierName').textContent = session.name;
-        document.getElementById('logoutBtn').addEventListener('click', logout);
-      }
-    });
-  </script>
+  <!-- Shared kernel -->
+  <script src="src/shared/errors.js"></script>
+  <script src="src/shared/EventBus.js"></script>
+  <script src="src/shared/storage.js"></script>
+  <script src="src/shared/resilience.js"></script>
+  <!-- Identity context -->
+  <script src="src/identity/CourierRepository.js"></script>
+  <script src="src/identity/AuthService.js"></script>
+  <!-- Delivery context (domain -> infrastructure -> application) -->
+  <script src="src/delivery/domain/OrderStates.js"></script>
+  <script src="src/delivery/domain/PaymentMethods.js"></script>
+  <script src="src/delivery/domain/Order.js"></script>
+  <script src="src/delivery/domain/OrderFactory.js"></script>
+  <script src="src/delivery/OrderRepository.js"></script>
+  <script src="src/delivery/DeliveryService.js"></script>
+  <!-- Restaurant integration context -->
+  <script src="src/restaurant/SimulatedRestaurantApi.js"></script>
+  <script src="src/restaurant/RestaurantTranslator.js"></script>
+  <script src="src/restaurant/OrderSyncService.js"></script>
+  <!-- Composition root + presentation -->
+  <script src="src/bootstrap.js"></script>
+  <script src="ui/common.js"></script>
+  <script src="ui/orderDetailPage.js"></script>
 </body>
 </html>

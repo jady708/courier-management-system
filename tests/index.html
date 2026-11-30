@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Courier System Tests</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #080D1A; color: #F1F5F9; padding: 24px 16px; max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 22px; }
+    #summary { font-size: 18px; font-weight: 700; margin: 12px 0 20px; }
+    ul { list-style: none; padding: 0; }
+    li { padding: 8px 12px; border-radius: 8px; margin-bottom: 6px; font-size: 14px; background: rgba(255,255,255,0.04); }
+    .pass { color: #86EFAC; }
+    .fail { color: #FCA5A5; }
+  </style>
+</head>
+<body>
+  <h1>Courier Management System — unit tests</h1>
+  <div id="summary">Running…</div>
+  <ul id="results"></ul>
+
+  <!-- Code under test (no bootstrap.js: tests wire their own in-memory dependencies) -->
+  <script src="../src/shared/errors.js"></script>
+  <script src="../src/shared/EventBus.js"></script>
+  <script src="../src/shared/storage.js"></script>
+  <script src="../src/shared/resilience.js"></script>
+  <script src="../src/identity/CourierRepository.js"></script>
+  <script src="../src/identity/AuthService.js"></script>
+  <script src="../src/delivery/domain/OrderStates.js"></script>
+  <script src="../src/delivery/domain/PaymentMethods.js"></script>
+  <script src="../src/delivery/domain/Order.js"></script>
+  <script src="../src/delivery/domain/OrderFactory.js"></script>
+  <script src="../src/delivery/OrderRepository.js"></script>
+  <script src="../src/delivery/DeliveryService.js"></script>
+  <script src="../src/restaurant/SimulatedRestaurantApi.js"></script>
+  <script src="../src/restaurant/RestaurantTranslator.js"></script>
+  <script src="../src/restaurant/OrderSyncService.js"></script>
+
+  <script src="runner.js"></script>
+  <script src="delivery.test.js"></script>
+  <script src="restaurant.test.js"></script>
+  <script>runTests();</script>
+</body>
+</html>
