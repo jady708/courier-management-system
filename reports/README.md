@@ -32,7 +32,7 @@ version for quick reference while filling out the report.
 
 > List the group number and the student/member ID for each team member.
 
-Group number: **TBD** (not yet assigned on the course page)
+Group number: not known (no group number was published on the course page)
 
 | Name | Student ID |
 |---|---|
