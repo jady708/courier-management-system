@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Courier Management — Orders</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <a class="nav-logo" href="orders.html">
+      <div class="nav-logo-box">COURIER<br>SYSTEM</div>
+      <span class="nav-subtitle">Package Service</span>
+    </a>
+    <div class="nav-search">
+      <span class="nav-search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Search order no, customer or phone…" />
+    </div>
+    <div class="nav-right">
+      <span class="nav-courier-name" id="courierName"></span>
+      <button class="btn-logout" id="logoutBtn">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <div class="toolbar">
+      <div class="toolbar-title">
+        Active Orders
+        <span class="badge-count" id="orderCount">0</span>
+      </div>
+      <button class="btn-history" id="historyBtn">
+        🕓 Package History
+      </button>
+    </div>
+
+    <div class="orders-list" id="ordersList"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/orders.js"></script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Courier Management — Package History</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <nav class="nav">
+    <a class="nav-logo" href="orders.html">
+      <div class="nav-logo-box">COURIER<br>SYSTEM</div>
+      <span class="nav-subtitle">Delivery History</span>
+    </a>
+    <div class="nav-right">
+      <span class="nav-courier-name" id="courierName"></span>
+      <button class="btn-logout" id="logoutBtn">Sign Out</button>
+    </div>
+  </nav>
+
+  <div class="page">
+    <button class="back-btn" id="backBtn">← Back to Orders</button>
+
+    <div class="history-filters">
+      <div class="filter-group">
+        <label>From</label>
+        <input type="datetime-local" id="dateFrom" />
+      </div>
+      <div class="filter-group">
+        <label>To</label>
+        <input type="datetime-local" id="dateTo" />
+      </div>
+      <div class="filter-group">
+        <label>Courier</label>
+        <select id="courierFilter">
+          <option value="">All couriers</option>
+          <option value="c1">Mehmet</option>
+          <option value="c2">Ayşe</option>
+          <option value="c3">Emre</option>
+          <option value="c4">Zeynep</option>
+          <option value="c5">Burak</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Payment</label>
+        <select id="paymentFilter">
+          <option value="">All payments</option>
+          <option value="cash">Cash</option>
+          <option value="card">Credit Card at Door</option>
+          <option value="online">Online Payment</option>
+        </select>
+      </div>
+      <div class="filter-group" style="flex:0;">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" id="searchBtn" style="height:38px; padding:0 20px;">Search</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar-title">Completed Orders</div>
+      <span style="font-size:14px; color:#6B7280;" id="historyCount"></span>
+    </div>
+
+    <div id="historyList"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/history.js"></script>
+</body>
+</html>
