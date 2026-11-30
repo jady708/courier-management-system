@@ -1001,7 +1001,7 @@ body > * { position: relative; z-index: 1; }
 .conn-syncing, .conn-retrying { color: #FCD34D; border-color: rgba(245,158,11,0.35); }
 .conn-syncing::before, .conn-retrying::before { animation: dot-blink 0.8s ease-in-out infinite; }
 .conn-online  { color: #86EFAC; border-color: rgba(34,197,94,0.35); background: rgba(20,83,45,0.2); }
-.conn-offline { color: #FCA5A5; border-color: rgba(239,68,68,0.4); background: rgba(127,29,29,0.2); }
+.conn-paused, .conn-offline { color: #FCA5A5; border-color: rgba(239,68,68,0.4); background: rgba(127,29,29,0.2); }
 
 /* Toast for business-rule messages */
 .toast {

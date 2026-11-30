@@ -81,6 +81,64 @@
     assert.equal(statuses[statuses.length - 1], 'offline');
   });
 
+  test('Timeout: a call that never answers fails with TimeoutError', async () => {
+    await assert.rejects(resilience.withTimeout(() => new Promise(() => {}), 30), /No answer within 30 ms/);
+  });
+
+  test('Circuit breaker: opens after N failures and then fails fast without calling', async () => {
+    let now = 0;
+    const breaker = new resilience.CircuitBreaker({ failureThreshold: 2, cooldownMs: 1000, now: () => now });
+    let calls = 0;
+    const failing = () => { calls++; return Promise.reject(new Error('503')); };
+    await assert.rejects(breaker.call(failing), /503/);
+    await assert.rejects(breaker.call(failing), /503/);
+    assert.equal(breaker.state, 'OPEN');
+    await assert.rejects(breaker.call(failing), /Circuit is open/);
+    assert.equal(calls, 2);
+  });
+
+  test('Circuit breaker: half-open trial call closes it again on success', async () => {
+    let now = 0;
+    const breaker = new resilience.CircuitBreaker({ failureThreshold: 1, cooldownMs: 1000, now: () => now });
+    await assert.rejects(breaker.call(() => Promise.reject(new Error('x'))));
+    now = 1500;
+    assert.equal(breaker.state, 'HALF_OPEN');
+    assert.equal(await breaker.call(() => Promise.resolve('ok')), 'ok');
+    assert.equal(breaker.state, 'CLOSED');
+  });
+
+  test('Circuit breaker: state survives a page change (persisted in the store)', async () => {
+    const store = new InMemoryStore();
+    const first = new resilience.CircuitBreaker({ failureThreshold: 1, store, key: 'b' });
+    await assert.rejects(first.call(() => Promise.reject(new Error('x'))));
+    const afterNavigation = new resilience.CircuitBreaker({ failureThreshold: 1, store, key: 'b' });
+    assert.equal(afterNavigation.state, 'OPEN');
+  });
+
+  test('Decorator: a hanging restaurant is turned into a fast, handled failure', async () => {
+    const hanging = { fetchOpenTickets: () => new Promise(() => {}) };
+    const client = new CMS.restaurant.ResilientRestaurantClient(hanging, { timeoutMs: 20, attempts: 2, baseDelayMs: 1 });
+    const started = performance.now();
+    await assert.rejects(client.fetchOpenTickets(), /No answer/);
+    assert.ok(performance.now() - started < 500, 'should give up quickly');
+  });
+
+  test('Decorator: retries a transient failure and then succeeds', async () => {
+    const client = new CMS.restaurant.ResilientRestaurantClient(fakeClient(1), { timeoutMs: 200, attempts: 3, baseDelayMs: 1 });
+    const tickets = await client.fetchOpenTickets();
+    assert.equal(tickets.length, 1);
+  });
+
+  test('Sync: reports "paused" while the circuit is open', async () => {
+    const breaker = new resilience.CircuitBreaker({ failureThreshold: 1, cooldownMs: 60000 });
+    const client = new CMS.restaurant.ResilientRestaurantClient(fakeClient(99), { timeoutMs: 50, attempts: 1, baseDelayMs: 1, breaker });
+    const { sync, statuses } = makeSync(client);
+    await sync.sync();
+    assert.equal(statuses[statuses.length - 1], 'offline');
+    await sync.sync();
+    assert.equal(statuses[statuses.length - 1], 'paused');
+  });
+
   test('Simulated restaurant: "down" mode always fails, "ok" mode answers', async () => {
     await assert.rejects(new SimulatedRestaurantApi({ mode: 'down' }).fetchOpenTickets(), /503/);
     const tickets = await new SimulatedRestaurantApi({ mode: 'ok' }).fetchOpenTickets();

@@ -61,9 +61,14 @@
       }
     }
 
-    function renderConnection({ state }) {
+    function renderConnection({ state, retryAt }) {
       connEl.className = `conn-chip conn-${state}`;
-      connEl.textContent = CONNECTION_TEXT[state] || state;
+      if (state === 'paused') {
+        const seconds = Math.max(1, Math.ceil((retryAt - Date.now()) / 1000));
+        connEl.textContent = `Restaurant: offline — next try in ${seconds}s`;
+      } else {
+        connEl.textContent = CONNECTION_TEXT[state] || state;
+      }
     }
 
     listEl.addEventListener('click', (e) => {
@@ -79,9 +84,10 @@
     events.subscribe('restaurant.status', renderConnection);
     ['orders.synced', 'orders.changed', 'order.updated', 'order.closed'].forEach((type) => events.subscribe(type, render));
 
-    // Load orders from the restaurant, then show them.
-    listEl.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-text">Loading orders from the restaurant…</div></div>`;
-    sync.sync().then(render);
+    // Cache-first: show the orders we already have immediately, then sync with the
+    // restaurant in the background; new orders appear through the "orders.synced" event.
+    render();
+    sync.sync();
     setInterval(() => sync.sync(), SYNC_INTERVAL_MS);
   });
 })(window.CMS);

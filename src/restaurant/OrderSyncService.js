@@ -6,12 +6,16 @@
  * are never overwritten, so a courier's progress is never lost and a delivered
  * order never comes back.
  *
+ * How the call is protected (timeout / retry / circuit breaker) is NOT this
+ * class's job: it receives a client that may be decorated with
+ * ResilientRestaurantClient (Single Responsibility).
+ *
  * Publishes "restaurant.status" events so the UI can show the connection state.
  */
 (function (CMS) {
   'use strict';
 
-  const { retry } = CMS.shared.resilience;
+  const { CircuitOpenError } = CMS.shared.resilience;
 
   class OrderSyncService {
     constructor({ client, translator, orders, events }) {
@@ -22,7 +26,7 @@
       this._inFlight = null;
     }
 
-    /** Runs one sync. Concurrent calls share the same in-flight sync. */
+    /** Runs one sync. Concurrent calls share the same in-flight sync. Never throws. */
     sync() {
       if (!this._inFlight) {
         this._inFlight = this._run().finally(() => { this._inFlight = null; });
@@ -33,17 +37,17 @@
     async _run() {
       this._status('syncing');
       try {
-        const tickets = await retry(() => this._client.fetchOpenTickets(), {
-          attempts: 3,
-          baseDelayMs: 300,
-          onRetry: (attempt) => this._status('retrying', { attempt }),
-        });
+        const tickets = await this._client.fetchOpenTickets();
         const added = this._storeNew(tickets);
         this._status('online');
         if (added > 0) this._events.publish('orders.synced', { added });
         return { ok: true, added };
       } catch (error) {
-        this._status('offline', { reason: error.message });
+        if (error instanceof CircuitOpenError) {
+          this._status('paused', { retryAt: error.retryAt });
+        } else {
+          this._status('offline', { reason: error.message });
+        }
         return { ok: false, added: 0, error };
       }
     }
