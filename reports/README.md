@@ -32,7 +32,7 @@ version for quick reference while filling out the report.
 
 > List the group number and the student/member ID for each team member.
 
-Group number: not known (no group number was published on the course page)
+Group number: not known (I could not find a group number on the course page)
 
 | Name | Student ID |
 |---|---|
@@ -45,15 +45,17 @@ Group number: not known (no group number was published on the course page)
 >
 > _Recommended length: 0-200 words._
 
-No frameworks or libraries. The application is plain HTML, CSS and JavaScript (ES2020 classes
-and `async`/`await`) so that it runs by opening `index.html` in a browser, with nothing to
-install on the demo computer. The only external resource is the **Inter** font from Google
-Fonts, used for typography; if it cannot load, the page falls back to Segoe UI or Arial.
+No. I did not use any framework or library. The app is only HTML, CSS and JavaScript.
+I wanted the app to open with a double-click on any computer, without installing anything.
 
-Things a framework would normally give us were written by hand on purpose, to practise the
-course patterns: dependency injection is a hand-written composition root (`src/bootstrap.js`),
-events use our own `EventBus` (Observer), and the unit tests use a small hand-written test runner
-(`tests/runner.js`) instead of Jest or Mocha.
+The only outside thing is the **Inter** font from Google Fonts. It is only for the look of the
+text. If it does not load, the browser uses Segoe UI or Arial.
+
+Some things that a framework normally gives, I made by hand, because I wanted to practise the
+patterns from the course:
+- the wiring of objects is in one file, `src/bootstrap.js`,
+- the events use my own `EventBus` (Observer pattern),
+- the tests use a small test runner (`tests/runner.js`), not Jest or Mocha.
 
 ## Structure and design principles (Modules 1-2)
 
@@ -64,24 +66,22 @@ events use our own `EventBus` (Observer), and the unit tests use a small hand-wr
 >
 > _Recommended length: 100-200 words._
 
-The code is organised **by bounded context first, then by layer**:
+The code is split first **by part of the business** (bounded context), and then **by layer**.
 
-- `src/identity/`: couriers and sign-in (`CourierRepository`, `AuthService`).
-- `src/delivery/`: the core domain. `domain/` holds `Order`, `OrderStates`, `PaymentMethods` and
-  `OrderFactory`; `OrderRepository.js` is infrastructure and `DeliveryService.js` the application
-  service.
-- `src/restaurant/`: integration with the restaurant (simulated API, resilience decorator,
-  translator, sync service).
-- `src/shared/`: a small shared kernel (event bus, storage adapter, resilience helpers, errors).
-- `src/bootstrap.js`: the composition root, the only file that creates concrete objects.
-- `ui/`: the presentation layer, one script per page, with no business rules.
-- `tests/`, `docs/` (ADRs, domain model) and `reports/`.
+- `src/identity/`: couriers and sign in.
+- `src/delivery/`: the main part. `domain/` has the order rules (`Order`, `OrderStates`,
+  `PaymentMethods`, `OrderFactory`). `OrderRepository.js` saves the data and
+  `DeliveryService.js` is the service that the pages use.
+- `src/restaurant/`: getting orders from the restaurant.
+- `src/shared/`: small helpers used by all parts (events, storage, retry, errors).
+- `src/bootstrap.js`: the only file that creates the objects and connects them.
+- `ui/`: the pages. They only show data and send clicks. They have no business rules.
+- `tests/`, `docs/` and `reports/`.
 
-Putting contexts at the top means everything about deliveries is in one folder and could be
-moved into its own service later. Layers inside a context keep the dependency direction
-visible: pages call application services, which use the domain, and infrastructure is injected.
-Plain `<script>` files share one `CMS` namespace because ES modules do not load from
-`file://`, and we wanted the app to open with a double-click.
+Why? When everything about deliveries is in one folder, it is easy to find and easy to move to
+its own service later. The layers keep one direction: page → service → domain. I used normal
+`<script>` files with one `CMS` namespace, because the browser does not load ES modules from a
+file opened with a double-click.
 
 ### Question 4: SOLID in practice
 
@@ -90,8 +90,10 @@ Plain `<script>` files share one `CMS` namespace because ES modules do not load 
 >
 > _Recommended length: 150-300 words._
 
-**Single Responsibility and Dependency Inversion when advancing an order.** In the first version
-(git commit `v1`, `js/order-detail.js`) one page function did everything:
+I used the **Single Responsibility** and **Dependency Inversion** principles for the
+"move the order to the next step" action.
+
+**Before** (first version, `v1`, file `js/order-detail.js`), one page function did everything:
 
 ```js
 function advanceStatus(order) {
@@ -104,26 +106,26 @@ function advanceStatus(order) {
 }
 ```
 
-It mixed business rules, session access, persistence and rendering, so it had four reasons to
-change. The rule "only the assigned courier may continue" was only enforced by hiding a button,
-and nothing could be tested without a browser page.
+This one function had 4 jobs: business rules, reading the session, saving, and drawing the page.
+The rule "only the courier who took the order can continue" was only a hidden button. I could
+not test it without opening the page.
 
-After the refactor, each job has its own home:
+**After**, every job is in its own place:
 
 ```js
 // Order (domain): the rules
 advance(courier) { this._assertCanAct(courier); const next = this._state.next();
                    if (!this.courier) this.courier = { id: courier.id, name: courier.name }; this._state = next; }
-// DeliveryService (application): orchestration, dependencies injected in the constructor
+// DeliveryService (application): the steps, it gets its tools from the constructor
 advance(orderId, courier) { const o = this.order(orderId); o.advance(courier);
                             this._orders.save(o); this._events.publish('order.updated', o); return o; }
-// ui/orderDetailPage.js (presentation): forward the click, re-render on the event
+// ui/orderDetailPage.js (page): sends the click, draws again when the event comes
 ```
 
-`DeliveryService` depends on an abstract repository and event bus passed in by
-`bootstrap.js` (DIP). The tests give it an in-memory store and a fixed clock, and the claim rule
-is now enforced and tested in the domain. A second example (Open/Closed, payment methods) is in
-[docs/solid-refactor.md](../docs/solid-refactor.md).
+`DeliveryService` does not create its own storage. It receives it from `bootstrap.js`
+(Dependency Inversion). Because of this, the tests can give it a fake storage in memory. Now the
+rule is checked in the domain and it has a test. One more example (Open/Closed, for the payment
+methods) is in [docs/solid-refactor.md](../docs/solid-refactor.md).
 
 ## Design patterns (Modules 3-4)
 
@@ -134,29 +136,27 @@ is now enforced and tested in the domain. A second example (Open/Closed, payment
 >
 > _Recommended length: 150-300 words._
 
-- **Factory** (`OrderFactory`): orders are created in two situations, as new orders from the
-  restaurant and rebuilt from storage. `create()` validates the data and always starts the order
-  as *Awaiting*. `fromSnapshot()` turns a saved status code back into the right State object.
-  No caller uses `new Order(...)` or chooses a State class itself.
-- **Singleton** (`storage.localStore()` / `sessionStore()`): every repository must share one
-  storage adapter per storage area, so there is one consistent view and one place that detects
-  blocked storage.
-- **Adapter** (`WebStorageAdapter`): the browser's `localStorage` only stores strings and can
-  throw. The adapter exposes a small `read/write/remove` interface with JSON handling and error
-  handling. `InMemoryStore` implements the same interface for tests.
-- **Decorator** (`ResilientRestaurantClient`): it adds timeout, retry and a circuit breaker
-  around the restaurant client while keeping the same `fetchOpenTickets()` interface. The sync
+- **Factory** (`OrderFactory`): orders are made in two cases: new orders from the restaurant,
+  and old orders loaded from storage. `create()` checks the data and always starts the order as
+  *Awaiting*. `fromSnapshot()` gives back the correct state object. Nobody else writes
+  `new Order(...)`.
+- **Singleton** (`storage.localStore()` and `sessionStore()`): all the app uses one storage
+  object, so the data is always the same and there is one place that handles storage problems.
+- **Adapter** (`WebStorageAdapter`): the browser's `localStorage` can only save text and it can
+  throw errors. The adapter gives a simple `read / write / remove` interface. `InMemoryStore` has
+  the same interface and the tests use it.
+- **Decorator** (`ResilientRestaurantClient`): it adds timeout, retry and circuit breaker around
+  the restaurant connection, but it keeps the same function `fetchOpenTickets()`. The sync
   service does not know it is there.
-- **Facade** (`DeliveryService`): pages call five use cases instead of coordinating the
-  repository, the aggregate, the states, the strategies and the event bus.
+- **Facade** (`DeliveryService`): the pages use only five simple functions. They do not touch
+  the storage, the order, the states or the events directly.
 
-**Rejected:**
-- **Builder** for orders: orders have few fields and are built in one translator, so a
-  factory function is enough.
-- **Abstract Factory** for "real vs. simulated restaurant": there is only one product
-  (the client), so injecting a different object in `bootstrap.js` is simpler.
-- **Singleton for services**: we did not make `DeliveryService` a singleton. It would hide its
-  dependencies and make tests share state; the composition root creates it once instead.
+**Patterns I did not use:**
+- **Builder** for orders: an order has few fields, so a factory is enough.
+- **Abstract Factory** for "real or fake restaurant": there is only one object to change, so it
+  is easier to give a different object in `bootstrap.js`.
+- **Singleton for services**: I did not make `DeliveryService` a singleton, because it hides
+  what the service needs and the tests would share data. `bootstrap.js` creates it one time.
 
 ### Question 6: Behavioral patterns
 
@@ -165,21 +165,21 @@ is now enforced and tested in the domain. A second example (Open/Closed, payment
 > _Recommended length: 150-300 words._
 
 - **State** (`OrderStates.js`, [ADR-0002](../docs/adr/0002-state-pattern-for-order-lifecycle.md)):
-  the delivery lifecycle (Awaiting → Ready → On the Way → Delivered → Closed) is the heart of
-  the app. Each state is a class that knows its label, the label of the action that advances it,
-  the next state, and whether payment can be confirmed. `Order.advance()` simply asks the current
-  state for `next()`, and an illegal step throws a `DomainError`. This replaced a status string
-  and a lookup table that were spread across two page scripts. The detail page now renders
-  whatever the state reports.
-- **Strategy** (`PaymentMethods.js`): the three ways of settling an order (cash, credit card at
-  the door, already paid online) share one interface. Each one's `settle(order)` returns what
-  was collected at the door (the total, or 0 for online). The payment dialog, payment badges and
-  history filter are generated from the strategy registry, so a new method needs no UI changes.
-- **Observer** (`EventBus`): services publish `order.updated`, `order.closed`, `orders.synced`
-  and `restaurant.status`, and pages subscribe. The orders list and the connection chip update
-  when a sync finishes, and the application layer never imports UI code. The browser's
-  `storage` event is forwarded as `orders.changed`, so when one courier claims an order in one
-  tab, another courier's tab updates.
+  the steps of a delivery are Awaiting → Ready → On the Way → Delivered → Closed. This is the
+  most important part of the app. Every step is a class. Each class knows its name, the text of
+  its button, the next step, and if payment is allowed. `Order.advance()` asks the current state
+  for the next one. If the step is not allowed, it gives an error. Before, the status was only a
+  text and the rules were in two different page files.
+- **Strategy** (`PaymentMethods.js`): there are three ways to pay: cash, credit card at the door,
+  and already paid online. They all have the same interface. `settle(order)` says how much money
+  the courier took at the door (the total, or 0 for online). The payment window, the badges and
+  the history filter are all made from this list. So a new payment method does not need any
+  change in the pages.
+- **Observer** (`EventBus`): the services send events like `order.updated`, `order.closed`,
+  `orders.synced` and `restaurant.status`. The pages listen to them. So the order list and the
+  connection label update by themselves, and the services do not know about the pages. I also
+  connect the browser `storage` event, so when one courier takes an order in one tab, the other
+  tab updates too.
 
 ## Architectural style (Module 5)
 
@@ -190,31 +190,32 @@ is now enforced and tested in the domain. A second example (Open/Closed, payment
 >
 > _Recommended length: 200-300 words._
 
-We chose a **layered architecture inside a modular monolith**: one deployable browser application
-split into bounded-context modules (Identity, Delivery, Restaurant integration), each with
-domain, application and infrastructure layers, under a presentation layer. A light
-**event-driven** element (the EventBus) connects application services to pages.
+I chose a **layered architecture inside one application** (a "modular monolith"). It is one
+browser app, split into three parts (Identity, Delivery, Restaurant). Each part has layers:
+domain, service and storage. The pages are on top. I also use a small **event** part (the
+EventBus) so the services can tell the pages when something changes.
 
-Drivers:
-- **Deployability and demonstrability.** The app must run on any lab computer with no server or
-  installs. One static bundle meets this; a backend or microservices would not.
-- **Modifiability.** The lifecycle, payment methods and restaurant format are the most likely to
-  change. Layers keep those rules in the domain, so a change does not ripple through the pages.
-- **Testability.** Because infrastructure is injected, all business rules and resilience logic
-  are tested with in-memory fakes (27 tests).
-- **Availability** toward the external restaurant, added in v3 (cache-first plus circuit breaker).
+Why I chose this:
+- **Easy to run and show.** The app must work on any lab computer without a server or
+  installing anything. One simple app can do this. A backend or microservices can not.
+- **Easy to change.** The order steps, the payment methods and the restaurant data are the
+  things most likely to change. With layers, these rules stay in the domain, so a change does
+  not break all the pages.
+- **Easy to test.** I can give fake storage and a fake restaurant to the code. There are 27
+  tests.
+- **Availability.** In v3 I added: show saved orders first, and a circuit breaker for the
+  restaurant.
 
-What we gave up ([ADR-0001](../docs/adr/0001-single-client-side-modular-monolith.md)):
-- **Multi-device consistency.** Data lives in one browser's storage, so couriers on different
-  phones would not see each other's claims. Several couriers can only be simulated with tabs.
-- **Atomic claiming.** Two tabs claiming the same order at the same instant both read-modify-write
-  `localStorage`, and the last write wins. A server with versioned updates would fix this.
-- **Independent scaling and deployment** of contexts, which microservices would give.
-- **Real security.** Credentials are seeded in code.
+What I gave up ([ADR-0001](../docs/adr/0001-single-client-side-modular-monolith.md)):
+- **Many devices.** The data is saved in one browser. Couriers on different phones would not
+  see each other's orders. I can only show many couriers with many tabs.
+- **Safe claiming.** If two tabs take the same order at the exact same time, the last one wins.
+  A real server with a version number would fix this.
+- **Separate deploy and scaling** for each part, which microservices give.
+- **Real security.** The passwords are written in the code.
 
-We considered a pure event-driven design (everything as events), but for one team and a
-four-step workflow, direct calls through a facade are easier to follow. Events are used only
-where decoupling helps: updating the UI.
+I thought about making everything event-driven, but for one person and a flow with four steps,
+direct calls are easier to follow. I use events only to update the pages.
 
 ## Domain-driven design (Module 6)
 
@@ -225,28 +226,32 @@ where decoupling helps: updating the UI.
 >
 > _Recommended length: 150-300 words._
 
-The core concept is the **Order** aggregate (one delivery job). It holds the customer, items,
-the expected payment method, the assigned courier, a **State** and, once closed, a
-**Settlement**. Its invariants: new orders start Awaiting; an order needs items, a customer
-name and an address; the first courier to act claims it and only that courier can continue;
-steps cannot be skipped; payment is confirmed only after Delivered, and that closes the order;
-a closed order is never re-imported.
+The main object is the **Order** (one delivery job). It has the customer, the items, the
+expected payment method, the courier, its **State**, and at the end the **Settlement** (how the
+customer paid).
 
-We identified **three bounded contexts** (diagram in [docs/domain-model.md](../docs/domain-model.md)):
+The rules of the Order are:
+- a new order always starts as Awaiting,
+- an order must have items, a customer name and an address,
+- the first courier who acts takes the order, and only this courier can continue,
+- you can not skip a step,
+- payment is only possible after Delivered, and then the order is closed,
+- a closed order never comes back from the restaurant.
 
-1. **Delivery (core):** claiming, lifecycle and settlement.
-2. **Restaurant (upstream, external):** owns orders before they reach us and speaks its own
-   language. An order is a *ticket* with `ref`, `client.full_name`, `lines` and payment codes
-   like `PREPAID_ONLINE`.
-3. **Identity (generic):** courier accounts and the signed-in session.
+I found **three bounded contexts** (picture in [docs/domain-model.md](../docs/domain-model.md)):
 
-**Boundaries.** Restaurant → Delivery goes through an **anti-corruption layer**:
-`RestaurantTranslator` maps a ticket to a Delivery `Order` via `OrderFactory`, so no restaurant
-field name exists inside `src/delivery/`. If the restaurant changes its format, only the
-translator changes. Identity → Delivery passes only a `{ id, name }` courier value. Delivery
-never sees usernames or passwords, and Identity knows nothing about orders. The same word means
-different things across the boundary: for the restaurant an order is "done" when cooked, while
-for Delivery it is done when paid. That difference is why we kept them as separate models.
+1. **Delivery (core):** taking the order, the steps, and the payment.
+2. **Restaurant (outside system):** the restaurant has the orders first and uses its own words.
+   For the restaurant an order is a *ticket* with `ref`, `client.full_name`, `lines` and payment
+   codes like `PREPAID_ONLINE`.
+3. **Identity:** courier accounts and who is signed in.
+
+**The borders.** Between Restaurant and Delivery there is an **anti-corruption layer**:
+`RestaurantTranslator` changes a ticket into a Delivery `Order`. So no restaurant word is inside
+`src/delivery/`. If the restaurant changes its data, I change only the translator. Between
+Identity and Delivery, only a small `{ id, name }` goes over. Delivery never sees usernames or
+passwords. The same word can mean different things: for the restaurant an order is "done" when
+the food is cooked, but for Delivery it is done when it is paid. This is why I kept them apart.
 
 ## Microservices (Module 7)
 
@@ -257,26 +262,26 @@ for Delivery it is done when paid. That difference is why we kept them as separa
 >
 > _Recommended length: 150-300 words._
 
-**One service:** a single browser application, plus the restaurant API, which is an external
-system we only simulate.
+It is **one service**: one browser app. The restaurant API is an outside system that I only
+simulate.
 
-Splitting Identity, Delivery and Restaurant integration into separate services would not have
-helped at this size:
-- **One team, one release cadence.** Independent deployment pays off when teams block each
-  other. We are one person.
-- **No different scaling needs.** Five couriers and a few dozen orders a day fit in a browser.
-- **Network costs without benefits.** Each split adds calls that can fail. That would need the
-  same timeout and circuit-breaker work we did for the restaurant at every boundary, plus
-  hosting, which would break the zero-install demo.
-- **Shared transaction.** Claiming and advancing an order happen inside the Delivery context
-  only. Identity is needed just to know who the courier is, which suits an in-process call.
+Splitting Identity, Delivery and Restaurant into separate services would not help now:
+- **One person, one release.** Separate services help when many teams block each other. I am
+  one person.
+- **No different load.** Five couriers and some orders every day are very small. A browser is
+  enough.
+- **More network problems.** Every split adds network calls that can fail. Every border would
+  need timeout and circuit breaker like the restaurant call. It also needs hosting, and then the
+  app does not open with a double-click anymore.
+- **One place for the main work.** Taking and moving an order happens only in Delivery. Identity
+  only says who the courier is. A normal function call is enough for this.
 
-The code is still prepared for a split. Contexts are separate folders that talk through narrow
-interfaces (`DeliveryService` facade, `{ id, name }` courier value, translator for the
-restaurant), and everything is wired in one composition root. If couriers needed to share data
-across phones, the first step would be to move the **Delivery context behind an HTTP API**, using
-`DeliveryService` as the API surface and a database instead of `localStorage`. The restaurant
-integration would move server-side with it, so the circuit breaker protects all couriers at once.
+But the code is ready to be split later. The parts are in separate folders and talk with small
+interfaces (the `DeliveryService` facade, the `{ id, name }` courier, and the restaurant
+translator). Everything is connected in one file. If couriers need to share data on many
+phones, the first step is to put the **Delivery part behind an HTTP API**, with
+`DeliveryService` as the API and a database instead of `localStorage`. The restaurant
+connection would move to the server too, so the circuit breaker protects all couriers.
 
 ### Question 10: API design
 
@@ -285,27 +290,27 @@ integration would move server-side with it, so the circuit breaker protects all 
 >
 > _Recommended length: 100-200 words._
 
-The app talks to the restaurant's order API (simulated in `SimulatedRestaurantApi`).
-Inside the app, pages call the `DeliveryService` facade, and services notify pages through events.
+The app talks to the restaurant order API (it is simulated in `SimulatedRestaurantApi`). Inside
+the app, the pages call the `DeliveryService` facade, and the services send events to the pages.
 
 **Endpoint: `GET /tickets?status=open`** (restaurant order API)
 
-- **Request:** no body. Called by `OrderSyncService` on page load and every 20 s.
-- **200 OK:** a JSON array of tickets:
+- **Request:** no body. `OrderSyncService` calls it when the page opens and every 20 seconds.
+- **200 OK:** a JSON list of tickets:
   ```json
   [{ "ref": "10041", "placed_at": "2026-11-30T05:05:00Z", "payment_type": "CASH",
      "client": { "full_name": "John Doe", "tel": "+1 555-0101", "addr": "12 Oak Street" },
      "lines": [{ "product": "Margherita Pizza", "quantity": 1, "unit_price": 12.99 }] }]
   ```
-  `payment_type` ∈ `CASH | CARD_ON_DELIVERY | PREPAID_ONLINE`.
-- **Errors:** `503` when the restaurant is unavailable, or no answer. The client treats no answer
-  within 2 s as a failure.
-- **Semantics:** read-only and idempotent, so it is safe to retry. Tickets are identified by
-  `ref`. The consumer stores only tickets it has never seen, and an unknown `payment_type` skips
-  that ticket.
+  `payment_type` can be `CASH`, `CARD_ON_DELIVERY` or `PREPAID_ONLINE`.
+- **Errors:** `503` when the restaurant is not available, or no answer at all. If there is no
+  answer in 2 seconds, the app counts it as an error.
+- **Rules:** it only reads data, so it is safe to try again. Every ticket has a `ref`. The app
+  saves only tickets it has never seen before. If the `payment_type` is unknown, that ticket is
+  skipped.
 
-The internal contract `DeliveryService.advance(orderId, courier)` returns the updated `Order`
-or throws `DomainError` ("This order is assigned to Mehmet.", "cannot move forward").
+Inside the app, `DeliveryService.advance(orderId, courier)` gives back the updated `Order`, or a
+`DomainError` like "This order is assigned to Mehmet."
 
 ## Distributed systems and resilience (Module 8)
 
@@ -316,20 +321,20 @@ or throws `DomainError` ("This order is assigned to Mehmet.", "cannot move forwa
 >
 > _Recommended length: 100-200 words._
 
-All three are applied to the only remote call, `GET /tickets?status=open` to the restaurant,
-through the `ResilientRestaurantClient` decorator: `retry( circuitBreaker( timeout(call) ) )`.
+I used all three on the only network call: `GET /tickets?status=open` to the restaurant. They
+are in the `ResilientRestaurantClient` decorator: `retry( circuitBreaker( timeout(call) ) )`.
 
-- **Timeout (2 s)** guards against a restaurant that accepts the request but never answers.
-  Without it the v2 orders page stayed on "Loading…" forever.
-- **Retry (3 attempts, 300 ms and 600 ms backoff)** guards against short failures such as a
-  single 503 or a dropped connection. The call is read-only, so retrying is safe.
-- **Circuit breaker (opens after 3 consecutive failures, for 30 s, then one trial call)** guards
-  against a restaurant that is really down. Without it, every page load and every 20 s poll
-  would send three more requests to a failing service. The breaker state is stored in
-  `sessionStorage`, so it survives moving between pages.
+- **Timeout (2 seconds):** protects when the restaurant gets the request but never answers.
+  Without it, in v2 the orders page showed "Loading…" forever.
+- **Retry (3 tries, wait 300 ms then 600 ms):** protects from short problems, like one 503 error
+  or a lost connection. The call only reads data, so trying again is safe.
+- **Circuit breaker (opens after 3 errors in a row, stays open 30 seconds, then tries one
+  time):** protects when the restaurant is really down. Without it, every page and every
+  20-second check would send 3 more requests to a broken service. The breaker state is saved in
+  `sessionStorage`, so it stays when you change pages.
 
-Retries skip calls rejected by an open circuit. The UI shows the state ("retrying…",
-"offline — showing saved orders", "next try in 23s"). Failures can be reproduced with
+When the circuit is open, the app does not retry. The page shows the state: "retrying…",
+"offline — showing saved orders", or "next try in 23s". You can test it with
 `orders.html?restaurant=down` or `?restaurant=hang`.
 
 ### Question 12: Consistency trade-offs
@@ -339,20 +344,19 @@ Retries skip calls rejected by an open circuit. The UI shows the state ("retryin
 >
 > _Recommended length: 0-200 words. Skip if not applicable._
 
-Yes. When the restaurant is unreachable, the order list can either wait for fresh data or show
-what the device already has. We chose **availability**: saved orders are shown at once and
-synced in the background, so the list may briefly miss the newest orders. Couriers mostly work
-on orders they have already claimed, which are stored locally, and new orders appear within one
-poll once the restaurant recovers.
+Yes. When the restaurant does not answer, the order list can wait for new data, or show the
+data that is already saved. I chose **availability**: the saved orders show at once, and the sync
+works in the background. So the list can miss the newest orders for a short time. This is OK,
+because couriers mostly work on orders they already took, and these are saved. New orders come in
+the next check after the restaurant works again.
 
-Sync never overwrites local orders. A ticket whose id is already stored, including closed ones,
-is ignored, so a courier's progress always wins over the restaurant's older view. The cost: if
-the restaurant cancelled an order, we would not notice. A real version would add an explicit
-cancellation event.
+The sync never changes saved orders. If an order id is already saved (also closed ones), the app
+ignores it. So the courier's work always wins over the restaurant's old data. The problem: if the
+restaurant cancels an order, the app does not know. A real version needs a cancel event.
 
-Between couriers (tabs), claims use **last-write-wins** on `localStorage`, and the other tab is
-refreshed through the browser `storage` event. A real multi-device system would need a server
-that rejects stale updates with a version number.
+Between couriers (tabs), the **last save wins** in `localStorage`, and the other tab updates with
+the browser `storage` event. A real system with many devices needs a server that refuses old
+updates with a version number.
 
 ## Architecture documentation (Module 9)
 
@@ -361,28 +365,32 @@ that rejects stale updates with a version number.
 > Include at least one Architecture Decision Record (context, decision, consequences) for a real
 > trade-off your group made.
 
-Three ADRs are in [`docs/adr/`](../docs/adr/):
+There are three ADRs in [`docs/adr/`](../docs/adr/):
 [0001 one client-side modular monolith](../docs/adr/0001-single-client-side-modular-monolith.md),
-[0002 State pattern for the order lifecycle](../docs/adr/0002-state-pattern-for-order-lifecycle.md),
-[0003 cache-first + circuit breaker](../docs/adr/0003-cache-first-with-circuit-breaker.md).
-ADR-0003, summarised:
+[0002 State pattern for the order steps](../docs/adr/0002-state-pattern-for-order-lifecycle.md),
+[0003 show saved orders first + circuit breaker](../docs/adr/0003-cache-first-with-circuit-breaker.md).
+Here is ADR-0003 in short:
 
-**ADR-0003: Cache-first order list with timeout, retry and circuit breaker**
+**ADR-0003: Show saved orders first, with timeout, retry and circuit breaker**
 
-- **Status:** Accepted. Supersedes v2's "wait for sync, then render".
-- **Context:** Orders come from the restaurant API. In v2 the orders page waited for the sync
-  (3 retries, no timeout) before rendering. In our evaluation the courier saw a blank page for
-  2.6–3.1 s when the restaurant was down, and forever when it hung. Each 20 s poll sent 3 more
-  requests to a failing service.
-- **Decision:** (1) render the stored orders immediately and sync in the background, with new
-  orders arriving via the `orders.synced` event; (2) wrap the restaurant client in a decorator
-  applying a 2 s timeout, 3 retries with backoff, and a circuit breaker (3 failures → open 30 s,
-  then one trial), with breaker state persisted per tab; (3) show the connection state in the UI.
-- **Consequences:** orders are visible in about 1 ms in every mode, a hanging restaurant is
-  abandoned after about 6.9 s in the background, and no calls are made while the circuit is open.
-  We accept a briefly stale list (availability over freshness). The sync service became simpler
-  because it no longer contains retry code. The thresholds are demo guesses and should be tuned
-  from real latency data.
+- **Status:** Accepted. It replaces the v2 way ("wait for the restaurant, then show the list").
+- **Context:** The orders come from the restaurant API. In v2 the orders page waited for the
+  restaurant (3 tries, no timeout) before it showed anything. In my test, when the restaurant was
+  down the page was empty for 2.6–3.1 seconds, and when the restaurant did not answer the page
+  was empty forever. Also, every 20 seconds the app sent 3 more requests to a broken service.
+- **Decision:**
+  1. Show the saved orders at once, and get new orders in the background (they come with the
+     `orders.synced` event).
+  2. Put a decorator around the restaurant connection with a 2-second timeout, 3 tries, and a
+     circuit breaker (3 errors → stop for 30 seconds → try one time). The breaker state is saved
+     for each tab.
+  3. Show the connection state on the page.
+- **Consequences:** now the orders show in about 1 ms in every case. If the restaurant does not
+  answer, the app stops trying after about 6.9 seconds in the background. When the circuit is
+  open, the app sends no requests. The cost: the list can be a little old for a short time
+  (availability is more important than fresh data here). The sync service is simpler now,
+  because the retry code moved out of it. The numbers (2 s, 3 errors, 30 s) are guesses for a
+  demo. A real system should choose them from real data.
 
 ### Question 14: Architecture diagram
 
@@ -403,32 +411,32 @@ flowchart LR
 
 ![C4 container and component view of the Courier Management System](figures/c4-components.svg)
 
-**Steps, following a typical delivery:**
+**The steps of one delivery:**
 
-1. **Sign in.** The courier uses the login page (presentation layer), which calls `AuthService`
-   in the Identity context. It checks the account in `CourierRepository` and stores the session
-   `{ id, name }` in `localStorage`.
-2. **Show orders.** `ordersPage` immediately asks the `DeliveryService` facade for active orders.
-   The facade reads them through `OrderRepository`, which rebuilds each `Order` from storage with
-   `OrderFactory.fromSnapshot`, and sorts them oldest-first.
-3. **Sync with the restaurant.** In the background, `OrderSyncService` calls the restaurant
-   through `ResilientRestaurantClient` (timeout → circuit breaker → retry) wrapping the
-   (simulated) Restaurant Order API. Each ticket is translated by `RestaurantTranslator`, the
-   anti-corruption layer, into an `Order` via `OrderFactory.create`. Unknown orders are saved,
-   and `orders.synced` is published on the `EventBus`. The page is subscribed and re-renders.
-   `restaurant.status` events update the connection chip. Breaker state lives in `sessionStorage`.
-4. **Advance.** On the detail page the courier presses *Mark as Ready* / *On the Way* /
-   *Mark Delivered*. The page calls `DeliveryService.advance()`. `Order.advance()` checks the
-   courier may act, claims the order if needed, and asks the current **State** for the next one.
-   The repository saves it and `order.updated` refreshes the page. Other tabs refresh through
-   the browser `storage` event.
-5. **Settle.** After *Delivered*, the courier picks a payment method. `DeliveryService.settle()`
-   gets the **Strategy** from the payment registry, the order records the settlement and moves to
-   *Closed*, and `order.closed` fires.
-6. **History.** `historyPage` asks the facade for closed orders filtered by date, courier and payment.
+1. **Sign in.** The courier uses the login page. The page calls `AuthService` (Identity part). It
+   checks the account in `CourierRepository` and saves `{ id, name }` in `localStorage`.
+2. **Show orders.** The orders page asks the `DeliveryService` facade for the active orders at
+   once. The facade gets them from `OrderRepository`. The repository builds every `Order` again
+   with `OrderFactory.fromSnapshot`. The orders are sorted, oldest first.
+3. **Get new orders from the restaurant.** In the background, `OrderSyncService` calls the
+   restaurant through `ResilientRestaurantClient` (timeout, circuit breaker, retry). Each ticket
+   goes to `RestaurantTranslator` (the anti-corruption layer), which makes an `Order` with
+   `OrderFactory.create`. New orders are saved and the `EventBus` sends `orders.synced`. The page
+   listens and draws the list again. `restaurant.status` events change the connection label. The
+   breaker state is in `sessionStorage`.
+4. **Move the order.** On the detail page the courier presses *Mark as Ready*, *On the Way*, or
+   *Mark Delivered*. The page calls `DeliveryService.advance()`. `Order.advance()` checks that
+   this courier is allowed, takes the order if it is free, and asks the current **State** for
+   the next step. The repository saves it and `order.updated` updates the page. Other tabs update
+   with the browser `storage` event.
+5. **Payment.** After *Delivered*, the courier chooses how the customer paid.
+   `DeliveryService.settle()` gets the **Strategy** for this payment method. The order saves the
+   payment and becomes *Closed*, and `order.closed` is sent.
+6. **History.** The history page asks the facade for closed orders, filtered by date, courier and
+   payment method.
 
-`src/bootstrap.js` (composition root) creates every concrete object once and injects it, so the
-diagram's arrows are also the constructor dependencies.
+`src/bootstrap.js` creates every object one time and gives it to the others. So the arrows in
+the diagram are also the things each class receives in its constructor.
 
 ## Quality evaluation and refactoring (Module 10)
 
@@ -440,34 +448,34 @@ diagram's arrows are also the constructor dependencies.
 >
 > _Recommended length: 150-300 words._
 
-**Availability scenario:** *"When the restaurant's order API fails every request or stops
-answering during service, a courier who opens the orders page sees the orders already on the
-device within 1 second, can keep advancing them, and the app makes no more than 3 restaurant
-calls per 30 seconds while it is down."*
+**Availability scenario:** *"When the restaurant API gives an error for every request, or does
+not answer at all, a courier who opens the orders page must see the saved orders in less than
+1 second. The courier must still be able to move orders. While the restaurant is down, the app
+must not send more than 3 requests in 30 seconds."*
 
-**Method.** The simulated restaurant has failure modes (`?restaurant=ok|down|hang`). The orders
-page logs the time to first render. We took DOM snapshots every 0.5 s in the browser's developer
-tools on 2026-11-30, with 5 orders saved on the device, against commit v2 (full details in
-[docs/quality-evaluation.md](../docs/quality-evaluation.md)).
+**How I tested.** The fake restaurant has modes (`?restaurant=ok|down|hang`). The orders page
+writes the time of the first drawing in the browser console. On 2026-11-30, with 5 saved orders,
+I checked the page every 0.5 seconds with the browser developer tools, on version v2. All the
+details are in [docs/quality-evaluation.md](../docs/quality-evaluation.md).
 
-**Findings for v2:**
+**Results for v2:**
 
 | Restaurant | Saved orders visible after |
 |---|---|
 | ok | 0.16–0.29 s ✅ |
-| down | 2.6–3.1 s blank screen ❌ |
+| down | 2.6–3.1 s empty page ❌ |
 | hang | never, still "Loading…" after 30 s ❌ |
 
-When the restaurant hung, the courier could not open or advance any order, although all the
-data was on the device. While it was down, every 20 s poll sent 3 more requests.
+When the restaurant did not answer, the courier could not open or move any order, even though
+all the data was already saved. When it was down, every 20 seconds the app sent 3 more requests.
 
-**Root causes:**
-1. The page waited for the sync before rendering, so local data was blocked by a remote call.
+**Why it happened:**
+1. The page waited for the restaurant before it showed the saved data.
 2. The call had no timeout.
-3. Retries had no memory between polls, so the app kept retrying a service it already knew was
-   down.
+3. The retries did not remember anything between checks, so the app kept trying a service that
+   it already knew was broken.
 
-The design met the scenario only when the restaurant was healthy, which is exactly when the
+So the design only passed when the restaurant was working, and that is exactly the time when this
 scenario does not matter.
 
 ### Question 16: Refactor driven by the evaluation
@@ -476,21 +484,22 @@ scenario does not matter.
 >
 > _Recommended length: 100-200 words._
 
-Commit **v3** fixed each root cause
+In version **v3** I fixed each problem
 ([ADR-0003](../docs/adr/0003-cache-first-with-circuit-breaker.md)):
 
-1. **Cache-first rendering.** `ordersPage` now calls `render()` first and `sync.sync()`
-   afterwards without awaiting it. New orders arrive through the `orders.synced` event.
-2. **New `ResilientRestaurantClient` decorator** with a 2 s timeout, and a `CircuitBreaker`
-   (3 failures → open 30 s → half-open trial) whose state is persisted in `sessionStorage`.
-   `withTimeout` and `CircuitBreaker` were added to `shared/resilience.js`.
-3. **Retry moved out of `OrderSyncService`** into the decorator. The sync service now only
-   translates and stores tickets and reports a `paused` status when the circuit is open (SRP).
+1. **Show saved orders first.** Now the orders page first calls `render()`, and then
+   `sync.sync()` without waiting for it. New orders come with the `orders.synced` event.
+2. **New decorator `ResilientRestaurantClient`** with a 2-second timeout and a `CircuitBreaker`
+   (3 errors → stop for 30 seconds → try one time). The breaker state is saved in
+   `sessionStorage`. I added `withTimeout` and `CircuitBreaker` to `shared/resilience.js`.
+3. **Retry moved out of `OrderSyncService`** and into the decorator. Now the sync service only
+   changes and saves tickets, and it shows "paused" when the circuit is open (Single
+   Responsibility).
 
-**Re-evaluation:** saved orders are visible in about 1 ms in all modes. A hanging restaurant is
-abandoned after about 6.9 s in the background. The next page load made 0 calls ("next try in
-23s"). The courier could advance #10043 to Ready while the restaurant hung. Seven new unit tests
-cover the timeout, breaker states, persistence and the decorator.
+**Test again:** now the saved orders show in about 1 ms in every mode. If the restaurant does not
+answer, the app stops after about 6.9 seconds in the background. The next page opened with 0
+requests ("next try in 23s"). I could move order #10043 to Ready while the restaurant was not
+answering. I also added 7 new tests for the timeout, the breaker, and the decorator.
 
 ## Overall discussion
 
@@ -500,32 +509,30 @@ cover the timeout, breaker states, persistence and the decorator.
 >
 > _Recommended length: 200-400 words._
 
-**Turning an idea into requirements.** I started from a delivery workflow I had in my head and a
-real product, RestoMenum, whose package-service screen does far more than a courier needs. I
-listed exactly what a courier does (claim, ready, on the way, delivered, payment), used
-screenshots of RestoMenum to agree on the look, and explicitly cut everything else (tables, menus,
-stock, printing). Deciding the colour per state (grey → blue → orange → green) early made the
-lifecycle concrete. That lifecycle later became the State pattern.
+**Changing an idea into requirements.** I had a delivery idea in my head, and I looked at a real
+app, RestoMenum. Its package screen has many more things than a courier needs. I wrote down
+exactly what a courier does: take the order, ready, on the way, delivered, payment. I used
+screenshots of RestoMenum for the look, and I removed everything else (tables, menus, stock,
+printing). I chose one color for every step (grey → blue → orange → green) early. This made the
+steps clear, and later these steps became the State pattern.
 
-**No real restaurant.** The project only makes architectural sense if orders come from somewhere
-else, but there was nothing to connect to. I solved it by simulating the restaurant as an
-external system with its own data format and its own failures. This gave me a real reason for an
-anti-corruption layer and for resilience patterns, and a way to reproduce failures on demand
-(`?restaurant=down/hang`).
+**No real restaurant.** The architecture only makes sense if the orders come from another system,
+but I had no restaurant to connect to. So I made a fake restaurant, with its own data format and
+its own errors. This gave me a real reason for the anti-corruption layer and for the resilience
+patterns. I can also show the errors when I want (`?restaurant=down` or `hang`).
 
-**Zero-install constraint versus clean modules.** I wanted the app to open by double-clicking
-`index.html` on any lab PC. Browsers do not load ES modules from `file://`, and there is no
-bundler. I used classic scripts in a fixed load order with one `CMS` namespace, and made the
-composition root the only place where objects are created, so dependencies stay explicit.
+**No install, but clean code.** I wanted the app to open with a double-click on any lab
+computer. But the browser does not load ES modules from a local file, and I had no build tool.
+So I used normal script files in a fixed order with one `CMS` namespace. I kept one file
+(`bootstrap.js`) as the only place that creates objects, so it is clear what each class needs.
 
-**The first refactor was not good enough.** v2 looked well structured, but the quality
-evaluation showed the order list could stay blank forever when the restaurant hung. Measuring
-instead of assuming was the main lesson: the fix (v3) was small once the root causes were clear.
+**My first refactor was not good enough.** v2 looked well organized, but my test showed that the
+order list could stay empty forever when the restaurant did not answer. The main lesson for me
+was: measure, do not guess. After I understood the reasons, the fix (v3) was small.
 
-**Understanding generated code.** Claude wrote the code (see Q18). To make sure I understood the
-architecture and was not only accepting output, I reviewed each version in the browser, asked
-for the reasoning behind each pattern, and checked the before/after history (`git log` v1 → v2
-→ v3). I can explain every box in the C4 diagram.
+**Understanding code that I did not write.** Claude wrote the code (see Q18). To make sure I
+understand the design and do not only accept it, I tested every version in the browser, I asked
+why each pattern was used, and I looked at the history in git (v1 → v2 → v3).
 
 ### Question 18: Contributions and AI tool usage
 
@@ -535,18 +542,18 @@ for the reasoning behind each pattern, and checked the before/after history (`gi
 > _Recommended length: 50-300 words._
 
 **Jad Younes (240504553)**
-- Chose the domain and defined the requirements: courier accounts, orders oldest-first, claiming
-  with the courier's name shown, the Ready → On the Way → Delivered → payment flow, and the three
-  payment options.
-- Directed the design: chose RestoMenum as the visual reference and what to leave out, the status
-  colours, the dark, animated look, and the Turkish courier names.
-- Made the decisions recorded in the ADRs, reviewed and tested every version in the browser, and
-  decided what to keep or change.
+- I chose the project idea and wrote the requirements: courier accounts, orders from oldest to
+  newest, the courier's name on a taken order, the steps Ready → On the Way → Delivered →
+  payment, and the three payment options.
+- I decided the design: RestoMenum as the example and what to remove from it, the color of each
+  step, the dark style with animations, and the Turkish courier names.
+- I made the decisions in the ADRs, I tested every version in the browser, and I decided what to
+  keep or change.
 
-**Generative AI use.** I used **Claude (Anthropic), through Claude Code**, as the developer. I
-told it what to build and what to change, and **Claude wrote all of the code** (HTML, CSS,
-JavaScript and tests). It also helped check the project against the course requirements and
-drafted the documentation and this report, which I reviewed. No other AI tools were used.
+**AI use.** I used **Claude (from Anthropic), with Claude Code**, as the developer. I told it what
+to build and what to change, and **Claude wrote all the code** (HTML, CSS, JavaScript and tests).
+It also helped me check the project against the course requirements and wrote the first version
+of the documents and this report. I read them and changed them. I did not use other AI tools.
 
 ### Question 19: Extras
 
@@ -554,15 +561,14 @@ drafted the documentation and this report, which I reviewed. No other AI tools w
 >
 > _Recommended length: 0-200 words._
 
-- **27 automated unit tests** (`tests/index.html`, runs in any browser) for the State flow, claim
-  rule, payment strategies, factory validation, repository round-trip, anti-corruption layer,
-  retry, timeout, circuit breaker and sync.
-- **Failure-injection modes** for the simulated restaurant (`normal/ok/flaky/down/hang`), so the
-  resilience behaviour can be shown live in a presentation.
-- **Live updates between tabs.** When one courier claims an order, other open tabs update
-  through the browser `storage` event bridged into the `EventBus`.
-- **Security hygiene.** All restaurant data is HTML-escaped before rendering, because it is
-  external input. Passwords are never stored in the session.
-- **Git history as documentation.** v1 (prototype) → v2 (architecture) → v3 (evaluation-driven
-  refactor) shows the before/after for Q4 and Q16.
-- **Data migration.** `OrderRepository` versions its storage and cleans up the v1 keys.
+- **27 automatic tests** (`tests/index.html`, they run in any browser). They test the steps, the
+  claim rule, the payment methods, the factory, saving and loading, the translator, retry,
+  timeout, circuit breaker and sync.
+- **Error modes for the fake restaurant** (`normal / ok / flaky / down / hang`), so I can show
+  the resilience live in the presentation.
+- **Live update between tabs.** When one courier takes an order, the other open tabs update too.
+- **Safety.** All data from the restaurant is escaped before it is shown on the page, because it
+  comes from outside. Passwords are never saved in the session.
+- **Git history.** v1 (first version) → v2 (architecture) → v3 (fix after the test). It shows the
+  before and after for Q4 and Q16.
+- **Data update.** `OrderRepository` has a data version, and it removes the old data from v1.
